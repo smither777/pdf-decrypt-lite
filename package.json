@@ -1,0 +1,57 @@
+{
+  "name": "@pdfsmaller/pdf-decrypt-lite",
+  "version": "1.0.0",
+  "description": "Ultra-lightweight PDF decryption (~8KB) with RC4 40/128-bit support. Built for edge environments like Cloudflare Workers. Powers PDFSmaller.com's unlock tool.",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "pdf",
+    "decryption",
+    "pdf-decryption",
+    "pdf-decrypt",
+    "pdf-unlock",
+    "RC4",
+    "128-bit",
+    "40-bit",
+    "cloudflare",
+    "edge",
+    "workers",
+    "lightweight",
+    "tiny",
+    "browser",
+    "password-removal",
+    "pdf-lib",
+    "pdfsmaller"
+  ],
+  "author": "PDFSmaller.com <hello@pdfsmaller.com> (https://pdfsmaller.com)",
+  "homepage": "https://pdfsmaller.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smither777/pdf-decrypt-lite.git"
+  },
+  "bugs": {
+    "url": "https://github.com/smither777/pdf-decrypt-lite/issues"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "peerDependencies": {
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}
