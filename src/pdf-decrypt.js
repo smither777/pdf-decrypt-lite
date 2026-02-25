@@ -331,9 +331,13 @@ function decryptStringsInObject(obj, objectNum, generationNum, encryptionKey) {
   if (obj instanceof PDFString) {
     const originalBytes = obj.asBytes();
     const decrypted = decryptObject(originalBytes, objectNum, generationNum, encryptionKey);
-    obj.value = bytesToHex(decrypted);
+    // Convert bytes back to string via charCode (NOT bytesToHex — that would
+    // write hex characters as literal string content, doubling the length)
+    obj.value = Array.from(decrypted).map(b => String.fromCharCode(b)).join('');
   } else if (obj instanceof PDFHexString) {
-    const originalBytes = hexToBytes(obj.asString());
+    // Use asBytes() instead of hexToBytes(asString()) for spec-compliant
+    // handling of whitespace and odd-length hex strings
+    const originalBytes = obj.asBytes();
     const decrypted = decryptObject(originalBytes, objectNum, generationNum, encryptionKey);
     obj.value = bytesToHex(decrypted);
   } else if (obj instanceof PDFDict) {
@@ -411,15 +415,34 @@ export async function decryptPDF(pdfBytes, password) {
         continue;
       }
 
+      // Skip objects that must not be decrypted per PDF spec (Section 7.6.1)
+      if (obj instanceof PDFRawStream && obj.dict) {
+        const type = obj.dict.get(PDFName.of('Type'));
+        if (type) {
+          const typeName = type.toString();
+          // XRef streams are never encrypted; Sig value streams must not be decrypted
+          if (typeName === '/XRef' || typeName === '/Sig') {
+            continue;
+          }
+        }
+      }
+
       // Decrypt streams
       if (obj instanceof PDFRawStream) {
         const streamData = obj.contents;
         const decrypted = decryptObject(streamData, objectNum, generationNum, encryptionKey);
         obj.contents = decrypted;
+
+        // Also decrypt strings within the stream's dictionary
+        if (obj.dict) {
+          decryptStringsInObject(obj.dict, objectNum, generationNum, encryptionKey);
+        }
       }
 
-      // Decrypt strings in the object
-      decryptStringsInObject(obj, objectNum, generationNum, encryptionKey);
+      // Decrypt strings in the object (for non-stream objects)
+      if (!(obj instanceof PDFRawStream)) {
+        decryptStringsInObject(obj, objectNum, generationNum, encryptionKey);
+      }
     }
 
     // Remove the /Encrypt entry from the trailer

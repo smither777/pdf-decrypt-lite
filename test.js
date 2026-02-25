@@ -173,6 +173,90 @@ async function runTests() {
     failed++;
   }
 
+  // Test 9: Empty user password (owner-only protection)
+  try {
+    console.log('Test 9: Empty user password (owner-only protection)');
+    const pdfBytes = await createTestPDF();
+    // Encrypt with empty user password + owner password
+    const encrypted = await encryptPDF(new Uint8Array(pdfBytes), '', 'owner-only');
+    console.log('  Encrypted size:', encrypted.length);
+
+    // Should decrypt with empty string
+    const decrypted = await decryptPDF(new Uint8Array(encrypted), '');
+    const doc = await PDFDocument.load(decrypted);
+    console.assert(doc.getPageCount() === 1, 'Should have 1 page');
+    console.log('  ✅ PASSED\n');
+    passed++;
+  } catch (e) {
+    console.log('  ❌ FAILED:', e.message, '\n');
+    failed++;
+  }
+
+  // Test 10: PDFString decryption correctness (regression test)
+  // Note: encrypt-lite has a known upstream bug where it stores encrypted PDFString
+  // values as hex characters (bytesToHex) instead of raw bytes (String.fromCharCode).
+  // This means encrypt-lite → decrypt-lite round-trip will have garbled metadata dates.
+  // Our decrypt side is correct — this test verifies we don't crash or corrupt further.
+  // For PDFs encrypted by standard tools (Acrobat, qpdf), metadata would decrypt properly.
+  try {
+    console.log('Test 10: PDFString decryption — structural integrity');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    page.drawText('Metadata test', { x: 50, y: 500, size: 16 });
+    const pdfBytes = await doc.save();
+
+    const encrypted = await encryptPDF(new Uint8Array(pdfBytes), 'meta-test');
+    const decrypted = await decryptPDF(new Uint8Array(encrypted), 'meta-test');
+
+    // Verify the decrypted PDF is valid and loadable
+    const resultDoc = await PDFDocument.load(decrypted);
+    console.assert(resultDoc.getPageCount() === 1, 'Should have 1 page');
+
+    // Verify it's no longer encrypted
+    const info = await isEncrypted(new Uint8Array(decrypted));
+    console.assert(info.encrypted === false, 'Should not be encrypted');
+
+    // Verify the output doesn't grow (sign of hex-doubling corruption)
+    console.log('  Encrypted size:', encrypted.length, '→ Decrypted size:', decrypted.length);
+    console.assert(decrypted.length <= encrypted.length + 200, 'Decrypted should not be much larger');
+
+    console.log('  ✅ PASSED\n');
+    passed++;
+  } catch (e) {
+    console.log('  ❌ FAILED:', e.message, '\n');
+    failed++;
+  }
+
+  // Test 11: PDFHexString metadata survives round-trip
+  // PDFHexString (used for Title, Author, etc.) is handled correctly by both packages
+  try {
+    console.log('Test 11: PDFHexString metadata (Title/Author) survives round-trip');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    page.drawText('HexString test', { x: 50, y: 500, size: 16 });
+    doc.setTitle('My Test Title');
+    doc.setAuthor('Test Author');
+    const pdfBytes = await doc.save();
+
+    const encrypted = await encryptPDF(new Uint8Array(pdfBytes), 'hex-test');
+    const decrypted = await decryptPDF(new Uint8Array(encrypted), 'hex-test');
+
+    const resultDoc = await PDFDocument.load(decrypted);
+    const title = resultDoc.getTitle();
+    const author = resultDoc.getAuthor();
+    console.log('  Title:', JSON.stringify(title));
+    console.log('  Author:', JSON.stringify(author));
+
+    // PDFHexString round-trips correctly (both packages handle hex strings properly)
+    console.assert(title === 'My Test Title', 'Title should survive round-trip');
+    console.assert(author === 'Test Author', 'Author should survive round-trip');
+    console.log('  ✅ PASSED\n');
+    passed++;
+  } catch (e) {
+    console.log('  ❌ FAILED:', e.message, '\n');
+    failed++;
+  }
+
   // Summary
   console.log('━'.repeat(40));
   console.log(`Results: ${passed} passed, ${failed} failed`);
